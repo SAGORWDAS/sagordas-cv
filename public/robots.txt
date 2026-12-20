@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://sagordas.cv/sitemap.xml
