@@ -50,6 +50,16 @@ const fromGlyph = (G, tint, sway = 0.28) => ({
   },
 });
 
+// SAGOR DAS in 3 x 5 blocks: 85 tiles spell it, the other 65 drift behind
+const PIX = { S: '111100111001111', A: '010101111101101', G: '111100101101111', O: '111101101101111', R: '110101110101101', D: '110101101101110' };
+const spell = lines => {
+  const pts = [], h = lines.length * 6 - 1, w = Math.max(...lines.map(l => l.length * 4 - 1));
+  lines.forEach((l, r) => [...l].forEach((ch, k) => PIX[ch] && [...PIX[ch]].forEach((b, n) => {
+    if (b === '1') pts.push([k * 4 + (n % 3) - (l.length * 4 - 2) / 2, h / 2 - 0.5 - r * 6 - Math.floor(n / 3)]);
+  })));
+  return { pts, box: [w + 1, h + 2] };
+};
+const WIDE = spell(['SAGOR DAS']), TALL = spell(['SAGOR', 'DAS']);
 const cityDir = ([la, lo], d = Math.PI / 180) => new Vector3(Math.cos(la * d) * Math.sin(lo * d), Math.sin(la * d), Math.cos(la * d) * Math.cos(lo * d));
 const CITY = { 0: [-34.9, 138.6], 1: [51.5, -0.1], 2: [40.7, -74], 3: [23.8, 90.4] };
 const cityDirs = Object.values(CITY).map(c => cityDir(c));
@@ -175,6 +185,19 @@ export function createStage({ canvas, keys, photo, still }) {
     rest: { box: [10, 10], at(i, t, o) {
       o.p.set((rand(i) - 0.5) * 24, (rand(i, 2) - 0.5) * 10, -8); turn(o, i, i); o.s.setScalar(0.001); o.c.copy(C.gold);
     } },
+    name: { get box() { return (W < 700 ? TALL : WIDE).box; }, at(i, t, o) {
+      const p = (W < 700 ? TALL : WIDE).pts[i];
+      if (p) {
+        const k = Math.sin(t * 1.5 - p[0] * 0.32), hop = Math.max(0, k) ** 6;
+        o.p.set(p[0], p[1], hop * 1.6); turn(o, 0, hop * Math.PI); o.s.set(0.94, 0.94, 3.2);
+        o.c.copy(C.gold).lerp(C.won, hop);
+      } else {
+        const w = W < 700 ? 24 : 46;
+        o.p.set((rand(i) - 0.5) * w, (rand(i, 2) - 0.5) * 12 + Math.sin(t * 0.4 + i) * 0.4, -5 - rand(i, 3) * 7);
+        turn(o, t * 0.25 + i, t * 0.2 + i); o.s.setScalar(0.55); o.c.copy(C.mid);
+      }
+      spin(o, -0.22 + Math.sin(t * 0.4) * 0.05, Math.sin(t * 0.3) * 0.16);
+    } },
     hello: fromGlyph(hi, i => (i % 6 ? C.navy : C.white)),
     done: fromGlyph(tick, () => C.won, 0.5),
   };
@@ -194,6 +217,10 @@ export function createStage({ canvas, keys, photo, still }) {
       const r = k.trigger.getBoundingClientRect(), top = r.top + scrollY, pad = Math.min(r.height / 2, H / 2);
       return { ...k, start: top + pad, end: top + r.height - pad };
     });
+    // the footer can never reach mid-screen, so its tiles finish at the end of the page
+    const z = marks[marks.length - 1], y = marks[marks.length - 2];
+    z.start = z.end = Math.min(z.start, document.documentElement.scrollHeight - H / 2 - 4);
+    y.end = Math.min(y.end, z.start - H * 0.4); y.start = Math.min(y.start, y.end);
   }
 
   const place = (k, form) => {

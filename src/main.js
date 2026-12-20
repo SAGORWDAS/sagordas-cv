@@ -27,7 +27,7 @@ steps.forEach(s => io.observe(s)); document.documentElement.classList.add('js');
 // The floating WhatsApp button steps aside where the page already offers one
 const near = new Set(), wa = $('.wa');
 const wo = new IntersectionObserver(es => { es.forEach(x => near[x.isIntersecting ? 'add' : 'delete'](x.target)); wa.classList.toggle('away', near.size > 0); }, { rootMargin: '-35% 0px -35% 0px' });
-[$('#top'), $('#contact')].forEach(s => wo.observe(s));
+[$('#top'), $('#contact'), $('footer')].forEach(s => wo.observe(s));
 
 // Kavrenholm tabs
 const tabs = $$('[role=tab]');
@@ -48,6 +48,14 @@ tabs.forEach((t, i) => {
 });
 pick(0);
 $$('[data-topic]').forEach(a => a.addEventListener('click', () => { $('#topic').value = a.dataset.topic; }));
+
+// Home links scroll up and leave a clean address
+const clean = () => history.replaceState(null, '', location.pathname);
+if (location.hash === '#top') clean();
+$$('[data-top]').forEach(a => a.addEventListener('click', ev => {
+  if (ev.ctrlKey || ev.metaKey || ev.shiftKey) return;
+  ev.preventDefault(); scrollTo({ top: 0, behavior: still ? 'auto' : 'smooth' }); clean();
+}));
 
 // Live clocks
 const clocks = $$('[data-tz]').map(el => [el, new Intl.DateTimeFormat('en-GB', { timeZone: el.dataset.tz, hour: '2-digit', minute: '2-digit' })]);
