@@ -17,6 +17,7 @@ const boot = async () => {
 'requestIdleCallback' in window ? requestIdleCallback(boot, { timeout: 800 }) : setTimeout(boot, 200);
 
 $('#portrait').addEventListener('click', () => stage?.flip());
+$$('.does a').forEach(a => a.addEventListener('pointerenter', ev => ev.pointerType === 'mouse' && stage?.flip()));
 
 // Numbers: only the step in view is lit
 const steps = $$('.step');
