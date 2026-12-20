@@ -61,7 +61,7 @@ figcaption{margin:1.25rem auto 0;max-width:36ch;font-size:var(--text-s);line-hei
 .jobs{margin-top:3.5rem;display:grid;gap:2.75rem}
 .jobs li{display:grid;grid-template-columns:8.5rem minmax(0,1fr);gap:1.5rem}
 .when{padding-top:.25rem;line-height:1.35}.role{font-weight:700;margin-block:.3rem .5rem}.jobs p{max-width:52ch}
-.record .hold{position:sticky;top:6svh;height:80svh;display:grid;grid-template-rows:minmax(0,1fr) auto;gap:1rem;text-align:center}
+.record .hold{position:sticky;top:5svh;height:76svh;display:grid;grid-template-rows:minmax(0,1fr) auto;gap:1rem;text-align:center}
 .record .hold p{max-width:32ch;margin-inline:auto;line-height:1.4;font-size:var(--text-s)}
 
 .kavtop{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:var(--gap);align-items:center}
