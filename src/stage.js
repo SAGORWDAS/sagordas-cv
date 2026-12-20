@@ -50,16 +50,30 @@ const fromGlyph = (G, tint, sway = 0.28) => ({
   },
 });
 
-// SAGOR DAS in 3 x 5 blocks: 85 tiles spell it, the other 65 drift behind
-const PIX = { S: '111100111001111', A: '010101111101101', G: '111100101101111', O: '111101101101111', R: '110101110101101', D: '110101101101110' };
+// SAGOR DAS in blocks. The O is a ring of 12 around one tile that carries the face.
+const FACE = [0.219, 0.559, 0.557, 0.372];
+const PIX = {
+  S: ['111', '100', '111', '001', '111'], A: ['010', '101', '111', '101', '101'], G: ['111', '100', '101', '101', '111'],
+  O: ['01110', '10001', '10001', '10001', '01110'], R: ['110', '101', '110', '101', '101'], D: ['110', '101', '101', '101', '110'], ' ': ['0'],
+};
 const spell = lines => {
-  const pts = [], h = lines.length * 6 - 1, w = Math.max(...lines.map(l => l.length * 4 - 1));
-  lines.forEach((l, r) => [...l].forEach((ch, k) => PIX[ch] && [...PIX[ch]].forEach((b, n) => {
-    if (b === '1') pts.push([k * 4 + (n % 3) - (l.length * 4 - 2) / 2, h / 2 - 0.5 - r * 6 - Math.floor(n / 3)]);
-  })));
-  return { pts, box: [w + 1, h + 2] };
+  const pts = [], h = lines.length * 6 - 1, wide = l => [...l].reduce((n, ch) => n + PIX[ch][0].length + 1, -1), w = Math.max(...lines.map(wide));
+  let face;
+  lines.forEach((l, r) => {
+    let x = -wide(l) / 2 + 0.5; const y = h / 2 - 0.5 - r * 6;
+    for (const ch of l) {
+      PIX[ch].forEach((row, dy) => [...row].forEach((b, dx) => b === '1' && pts.push([x + dx, y - dy])));
+      if (ch === 'O') face = [x + 2, y - 2];
+      x += PIX[ch][0].length + 1;
+    }
+  });
+  return { pts, face, box: [w + 1, h + 2] };
 };
 const WIDE = spell(['SAGOR DAS']), TALL = spell(['SAGOR', 'DAS']);
+// Career staircase: five columns of 2 x 2 slabs, 148 tiles, plus the face that climbs them
+const LEVELS = [3, 5, 7, 10, 12], SLABS = [];
+LEVELS.forEach((n, c) => { for (let l = 0; l < n; l++) for (let q = 0; q < 4; q++) SLABS.push([c, l, q]); });
+const stepTop = c => LEVELS[c] * 0.86 - 5.6;
 const cityDir = ([la, lo], d = Math.PI / 180) => new Vector3(Math.cos(la * d) * Math.sin(lo * d), Math.sin(la * d), Math.cos(la * d) * Math.cos(lo * d));
 const CITY = { 0: [-34.9, 138.6], 1: [51.5, -0.1], 2: [40.7, -74], 3: [23.8, 90.4] };
 const cityDirs = Object.values(CITY).map(c => cityDir(c));
@@ -71,20 +85,22 @@ export function createStage({ canvas, keys, photo, still }) {
   tex.colorSpace = SRGBColorSpace;
 
   const geo = new RoundedBoxGeometry(1, 1, 0.18, 2, 0.05);
-  const cells = new Float32Array(N * 2), tints = new Float32Array(N * 3), photos = new Float32Array(N);
-  for (let i = 0; i < N; i++) { cells[i * 2] = i % COLS; cells[i * 2 + 1] = ROWS - 1 - Math.floor(i / COLS); }
+  const rects = new Float32Array(N * 4), tints = new Float32Array(N * 3), photos = new Float32Array(N);
+  const cell = i => [(i % COLS) / COLS, (ROWS - 1 - Math.floor(i / COLS)) / ROWS, 1 / COLS, 1 / ROWS];
+  const CELLS = Array.from({ length: N }, (_, i) => cell(i));
+  const aRect = new InstancedBufferAttribute(rects, 4).setUsage(DynamicDrawUsage);
   const aTint = new InstancedBufferAttribute(tints, 3).setUsage(DynamicDrawUsage);
   const aPhoto = new InstancedBufferAttribute(photos, 1).setUsage(DynamicDrawUsage);
-  geo.setAttribute('aCell', new InstancedBufferAttribute(cells, 2));
+  geo.setAttribute('aRect', aRect);
   geo.setAttribute('aTint', aTint); geo.setAttribute('aPhoto', aPhoto);
 
   const mat = new ShaderMaterial({
     uniforms: { map: { value: tex } },
     vertexShader: `
-      attribute vec2 aCell; attribute vec3 aTint; attribute float aPhoto;
+      attribute vec4 aRect; attribute vec3 aTint; attribute float aPhoto;
       varying vec2 vUv2; varying vec3 vN; varying vec3 vTint; varying float vPhoto;
       void main(){
-        vUv2 = (aCell + position.xy + .5) / vec2(${COLS}., ${ROWS}.);
+        vUv2 = aRect.xy + (position.xy + .5) * aRect.zw;
         vTint = aTint; vPhoto = aPhoto * step(.5, normal.z);
         mat3 m = mat3(instanceMatrix);
         vN = normalize(normalMatrix * (m * (normal / vec3(dot(m[0],m[0]), dot(m[1],m[1]), dot(m[2],m[2])))));
@@ -185,24 +201,45 @@ export function createStage({ canvas, keys, photo, still }) {
     rest: { box: [10, 10], at(i, t, o) {
       o.p.set((rand(i) - 0.5) * 24, (rand(i, 2) - 0.5) * 10, -8); turn(o, i, i); o.s.setScalar(0.001); o.c.copy(C.gold);
     } },
+    climb: { box: [25, 14.5], at(i, t, o) {
+      const b = SLABS[i];
+      // the face hops one step up every 1.2 seconds, rests on top, then starts again
+      const beat = still ? 5 : (t / 1.2) % 7.5, k = Math.min(Math.floor(beat), 4), f = k < 4 ? smooth((beat - k - 0.35) / 0.65) : 0;
+      if (b) {
+        const [c, l, q] = b, lit = c === (f > 0.6 ? k + 1 : k) ? 1 : 0;
+        o.p.set((c - 2) * 5 + (q % 2 - 0.5) * 1.8, l * 0.86 - 5.6 + 0.4, (q > 1 ? 0.5 : -0.5) * 1.8);
+        turn(o, -Math.PI / 2, 0); o.s.set(1.76, 1.76, 4.5);
+        if (lit || l === LEVELS[c] - 1) o.c.copy(C.gold); else o.c.copy(C.mid).lerp(C.sky, (c / 4) * 0.75);
+      } else if (i === 148) {
+        const n = Math.min(k + 1, 4), out = beat > 7 ? 1 - (beat - 7) * 2 : 1, inn = Math.min(1, beat * 5);
+        o.p.set((k - 2 + f * (n - k)) * 5, stepTop(k) + (stepTop(n) - stepTop(k)) * f + 1.55 + Math.sin(f * Math.PI) * 2, 0);
+        turn(o, 0, f * Math.PI * 2); o.s.set(2.9, 2.9, 2.4).multiplyScalar(Math.max(0.001, still ? 1 : Math.min(out, inn)));
+        o.c.copy(C.white); o.f = 1; o.r = FACE;
+      } else { o.p.set(10, 0, -3); turn(o, 0, 0); o.s.setScalar(0.001); o.c.copy(C.gold); }
+      spin(o, 0.2, still ? -0.1 : Math.sin(t * 0.35) * 0.1);
+    } },
     name: { get box() { return (W < 700 ? TALL : WIDE).box; }, at(i, t, o) {
-      const p = (W < 700 ? TALL : WIDE).pts[i];
+      const L = W < 700 ? TALL : WIDE, p = L.pts[i];
       if (p) {
-        const k = Math.sin(t * 1.5 - p[0] * 0.32), hop = Math.max(0, k) ** 6;
-        o.p.set(p[0], p[1], hop * 1.6); turn(o, 0, hop * Math.PI); o.s.set(0.94, 0.94, 3.2);
+        const k = still ? 0 : Math.sin(t * 1.1 - p[0] * 0.22), hop = Math.max(0, k) ** 16;
+        o.p.set(p[0], p[1], hop * 1.4); turn(o, 0, 0); o.s.set(0.94, 0.94, 3.2);
         o.c.copy(C.gold).lerp(C.won, hop);
+      } else if (i === 148) {
+        const z = still ? 0 : smooth(((t % 7) - 5.6) / 1.4);
+        o.p.set(L.face[0], L.face[1], 0.1 + Math.sin(z * Math.PI) * 2); turn(o, 0, z * Math.PI * 2);
+        o.s.set(2.94, 2.94, 2.4); o.c.copy(C.white); o.f = 1; o.r = FACE;
       } else {
         const w = W < 700 ? 24 : 46;
         o.p.set((rand(i) - 0.5) * w, (rand(i, 2) - 0.5) * 12 + Math.sin(t * 0.4 + i) * 0.4, -5 - rand(i, 3) * 7);
-        turn(o, t * 0.25 + i, t * 0.2 + i); o.s.setScalar(0.55); o.c.copy(C.mid);
+        turn(o, t * 0.25 + i, t * 0.2 + i); o.s.setScalar(0.5); o.c.copy(C.mid);
       }
-      spin(o, -0.22 + Math.sin(t * 0.4) * 0.05, Math.sin(t * 0.3) * 0.16);
+      spin(o, -0.16 + (still ? 0 : Math.sin(t * 0.4) * 0.05), still ? 0.1 : Math.sin(t * 0.3) * 0.14);
     } },
     hello: fromGlyph(hi, i => (i % 6 ? C.navy : C.white)),
     done: fromGlyph(tick, () => C.won, 0.5),
   };
 
-  const slot = () => ({ p: new Vector3(), q: new Quaternion(), s: new Vector3(), c: new Color(), f: 0 });
+  const slot = () => ({ p: new Vector3(), q: new Quaternion(), s: new Vector3(), c: new Color(), f: 0, r: null });
   const A = slot(), B = slot(), m = new Matrix4(), off = new Vector3(), qp = new Quaternion(), tilt = new Vector3();
   let W = 0, H = 0, marks = [];
   const ptr = { x: 1e5, y: 1e5, tx: 1e5, ty: 1e5 };
@@ -241,11 +278,11 @@ export function createStage({ canvas, keys, photo, still }) {
     ptr.x += (ptr.tx - ptr.x) * 0.14; ptr.y += (ptr.ty - ptr.y) * 0.14;
 
     for (let i = 0; i < N; i++) {
-      A.f = B.f = 0;
+      A.f = B.f = 0; A.r = B.r = CELLS[i];
       fa.at(i, t, A); A.p.multiplyScalar(pa.u); A.p.x += pa.x; A.p.y += pa.y; A.s.multiplyScalar(pa.u);
       if (mix > 0) {
         const d = rand(i, 9) * 0.4, l = smooth((mix - d) / 0.6);
-        fb.at(i, t, B); B.p.multiplyScalar(pb.u); B.p.x += pb.x; B.p.y += pb.y; B.s.multiplyScalar(pb.u);
+        fb.at(i, t, B); if (!A.f) A.r = B.r; B.p.multiplyScalar(pb.u); B.p.x += pb.x; B.p.y += pb.y; B.s.multiplyScalar(pb.u);
         const arc = Math.sin(l * Math.PI);
         A.p.lerp(B.p, l); A.p.z += arc * (rand(i, 4) - 0.3) * 260; A.p.x += arc * (rand(i, 5) - 0.5) * 160;
         A.q.slerp(B.q, l); A.s.lerp(B.s, l); A.c.lerp(B.c, l); A.f += (B.f - A.f) * l;
@@ -258,9 +295,9 @@ export function createStage({ canvas, keys, photo, still }) {
         }
       }
       mesh.setMatrixAt(i, m.compose(A.p, A.q, A.s));
-      A.c.toArray(tints, i * 3); photos[i] = A.f;
+      A.c.toArray(tints, i * 3); photos[i] = A.f; rects.set(A.r, i * 4);
     }
-    mesh.instanceMatrix.needsUpdate = aTint.needsUpdate = aPhoto.needsUpdate = true;
+    mesh.instanceMatrix.needsUpdate = aTint.needsUpdate = aPhoto.needsUpdate = aRect.needsUpdate = true;
     renderer.render(scene, camera);
     if (first && tex.ready) { first = false; onReady(); if (!still) waveAt = now / 1000 + 0.5; }
   }
@@ -270,7 +307,7 @@ export function createStage({ canvas, keys, photo, still }) {
   const redraw = () => still && requestAnimationFrame(draw);
   measure();
   new ResizeObserver(() => { measure(); redraw(); }).observe(document.body);
-  addEventListener('resize', () => { measure(); redraw(); });
+  addEventListener('resize', () => { measure(); draw(performance.now()); });
   if (still) { tex.ready ? draw(0) : 0; const w = setInterval(() => { if (tex.ready) { clearInterval(w); draw(0); } }, 60); addEventListener('scroll', redraw, { passive: true }); }
   else {
     raf = requestAnimationFrame(loop);
