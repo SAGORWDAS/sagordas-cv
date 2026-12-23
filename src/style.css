@@ -70,7 +70,7 @@ figcaption{margin:1.25rem auto 0;max-width:36ch;font-size:var(--text-s);line-hei
 .record .hold p{max-width:32ch;margin-inline:auto;line-height:1.4;font-size:var(--text-s)}
 
 .kavtop{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:var(--gap);align-items:center}
-.kavtop .lead{margin-top:1.5rem;max-width:36ch}#sheetstage{height:clamp(17rem,46vh,30rem)}
+.kavtop .lead{margin-top:1.5rem;max-width:36ch}.kavtop .btn{margin-top:1.75rem}#sheetstage{height:clamp(17rem,46vh,30rem)}
 .tabs{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:3rem}
 [role=tab]{min-height:3rem;padding:.6rem 1.2rem;border:2px solid var(--color-navy);border-radius:var(--r);background:transparent;color:var(--color-navy);font:700 1.0625rem/1.2 var(--font-body);cursor:pointer;transition:background-color .15s}
 [role=tab]:hover{background:var(--color-white)}[role=tab][aria-selected=true]{background:var(--color-navy);color:var(--color-white)}
