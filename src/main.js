@@ -49,6 +49,18 @@ tabs.forEach((t, i) => {
 pick(0);
 $$('[data-topic]').forEach(a => a.addEventListener('click', () => { $('#topic').value = a.dataset.topic; }));
 
+// Header: Services dropdown and the phone menu
+const menu = $('#menu'), menuBtn = $('.menu'), drop = $('.drop');
+const openMenu = on => { menu.classList.toggle('open', on); menuBtn.setAttribute('aria-expanded', on); menuBtn.textContent = on ? 'Close' : 'Menu'; drop.open = on; };
+menuBtn.addEventListener('click', () => openMenu(!menu.classList.contains('open')));
+menu.addEventListener('click', ev => { if (ev.target.closest('a')) openMenu(false); });
+document.addEventListener('click', ev => { if (!ev.target.closest('.bar')) openMenu(false); else if (!ev.target.closest('.drop') && !menu.classList.contains('open')) drop.open = false; });
+document.addEventListener('keydown', ev => {
+  if (ev.key !== 'Escape' || !(drop.open || menu.classList.contains('open'))) return;
+  const back = menu.classList.contains('open') ? menuBtn : $('summary', drop);
+  openMenu(false); back.focus();
+});
+
 // Home links scroll up and leave a clean address
 const clean = () => history.replaceState(null, '', location.pathname);
 if (location.hash === '#top') clean();
