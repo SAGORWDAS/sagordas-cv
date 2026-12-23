@@ -123,7 +123,7 @@ export function createStage({ canvas, keys, photo, still }) {
   scene.add(mesh);
 
   let service = 0, serviceAt = -9, wave = 0, waveAt = -9, sent = false;
-  const HELD = [[43, 44, 45], [21, 22, 67, 108], [34, 35], [52, 88, 127], [61, 62, 63]];
+  const HELD = [[43, 44, 45], [21, 22, 67, 108], [34, 35], [52, 88, 127]];
 
   const hi = text('Hi', 13, 15, 11);
   const ask = text('?', 17, 10, 14);
